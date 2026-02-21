@@ -1,0 +1,79 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import Card from '../../components/Card.astro';
+import { requireRole } from '../../lib/auth';
+import { Database } from '../../lib/db';
+
+// Solo admins pueden acceder
+const { user, redirect } = requireRole(Astro.cookies, ['administrador']);
+if (redirect) return Astro.redirect(redirect);
+
+// Obtener todos los usuarios
+const todosLosUsuarios = Database.getAllUsers();
+const veterinarios = todosLosUsuarios.filter(u => u.rol === 'veterinario');
+
+// Obtener estadísticas de cada veterinario
+const todasLasCitas = Database.getAllCitas();
+const veterinariosConStats = veterinarios.map(vet => {
+  const citasAsignadas = todasLasCitas.filter(c => c.veterinarioId === vet.id);
+  const citasCompletadas = citasAsignadas.filter(c => c.estado === 'completada').length;
+  const citasPendientes = citasAsignadas.filter(c => c.estado === 'pendiente').length;
+  
+  return {
+    ...vet,
+    totalCitas: citasAsignadas.length,
+    citasCompletadas,
+    citasPendientes
+  };
+});
+
+const pageTitle = 'Gestión de Veterinarios';
+---
+
+<DashboardLayout title={pageTitle} user={user!}>
+  <!-- Header -->
+  <div class="mb-8">
+    <h1 class="text-4xl font-black text-gray-800 mb-2">Veterinarios 👨‍⚕️</h1>
+    <p class="text-gray-600 font-semibold">
+      Total: {veterinarios.length} veterinario(s) registrado(s)
+    </p>
+  </div>
+
+  <!-- Lista de Veterinarios -->
+  {veterinariosConStats.length === 0 ? (
+    <div class="bg-white rounded-3xl shadow-xl shadow-gray-200/70 p-12 text-center">
+      <p class="text-6xl mb-4">👨‍⚕️</p>
+      <p class="text-xl font-bold text-gray-600">No hay veterinarios registrados</p>
+      <p class="text-gray-500 font-semibold mt-2">Los veterinarios aparecerán aquí cuando se registren</p>
+    </div>
+  ) : (
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {veterinariosConStats.map(vet => (
+        <Card variant="team">
+          <div class="w-24 h-24 mx-auto mb-4 rounded-full overflow-hidden shadow-xl shadow-blue-300/50 border-4 border-blue-300 bg-gradient-to-br from-blue-400 to-blue-500 flex items-center justify-center text-4xl">
+            ⚕️
+          </div>
+          <h3 class="text-xl font-black text-gray-800 mb-2">{vet.nombre}</h3>
+          <p class="text-blue-600 font-bold mb-2">{vet.email}</p>
+          
+          <div class="mt-4 pt-4 border-t border-gray-200">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div>
+                <p class="text-2xl font-black text-gray-800">{vet.totalCitas}</p>
+                <p class="text-xs text-gray-500 font-bold">Total</p>
+              </div>
+              <div>
+                <p class="text-2xl font-black text-green-600">{vet.citasCompletadas}</p>
+                <p class="text-xs text-gray-500 font-bold">Completadas</p>
+              </div>
+              <div>
+                <p class="text-2xl font-black text-yellow-600">{vet.citasPendientes}</p>
+                <p class="text-xs text-gray-500 font-bold">Pendientes</p>
+              </div>
+            </div>
+          </div>
+        </Card>
+      ))}
+    </div>
+  )}
+</DashboardLayout>

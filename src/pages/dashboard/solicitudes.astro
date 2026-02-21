@@ -1,0 +1,125 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import { requireAuth } from '../../lib/auth';
+import { Database } from '../../lib/db';
+
+const { user, redirect } = requireAuth(Astro.cookies);
+if (redirect) return Astro.redirect(redirect);
+
+// Solo recepcionistas y admins
+if (user!.rol !== 'recepcionista' && user!.rol !== 'administrador') {
+  return Astro.redirect('/dashboard');
+}
+
+// Obtener todas las citas pendientes
+const todasLasCitas = Database.getAllCitas();
+const solicitudes = todasLasCitas.filter(c => c.estado === 'pendiente' && c.origen === 'web');
+
+// Obtener veterinarios para asignar
+const veterinarios = Database.getAllUsers().filter(u => u.rol === 'veterinario');
+
+const title = "Solicitudes Web";
+---
+
+<DashboardLayout title={title} user={user!}>
+  <div class="mb-8">
+    <h1 class="text-3xl font-black text-gray-800 mb-2">Solicitudes de Citas Web</h1>
+    <p class="text-gray-600">Gestiona las solicitudes enviadas por clientes desde la web</p>
+  </div>
+
+  {solicitudes.length === 0 ? (
+    <div class="bg-white rounded-3xl p-12 text-center border-2 border-dashed border-gray-200">
+      <div class="text-6xl mb-4">✅</div>
+      <h3 class="text-xl font-bold text-gray-800">No hay solicitudes pendientes</h3>
+      <p class="text-gray-500">Todas las citas web han sido procesadas.</p>
+    </div>
+  ) : (
+    <div class="grid gap-6">
+      {solicitudes.map((cita) => (
+        <div class="bg-white p-6 rounded-3xl shadow-lg border border-gray-100 flex flex-col md:flex-row gap-6">
+           <div class="flex-1 space-y-2">
+              <div class="flex items-center gap-3 mb-2">
+                 <span class="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">Pendiente</span>
+                 <span class="text-gray-400 text-sm font-semibold">#{cita.id}</span>
+              </div>
+              <h3 class="text-xl font-black text-gray-800">{cita.tipoMascota === 'perro' ? '🐶' : '🐱'} {cita.nombreMascota}</h3>
+              <p class="text-gray-600 font-medium">Cliente: <span class="text-gray-900 font-bold">{cita.clienteNombre}</span></p>
+              <div class="flex gap-4 text-sm text-gray-500 mt-2">
+                 <span class="flex items-center gap-1">📅 {cita.fecha}</span>
+                 <span class="flex items-center gap-1">⏰ {cita.hora}</span>
+                 <span class="flex items-center gap-1">📞 {cita.clienteTelefono || 'Sin teléfono'}</span>
+              </div>
+              <p class="mt-3 bg-gray-50 p-3 rounded-xl text-gray-600 italic border-l-4 border-pink-300">
+                "{cita.motivo}"
+              </p>
+           </div>
+
+           <div class="w-full md:w-80 bg-gray-50 p-5 rounded-2xl border border-gray-200">
+              <h4 class="font-bold text-gray-700 mb-3">Acciones</h4>
+              <form class="space-y-3" onsubmit="handleAsignar(event)">
+                 <input type="hidden" name="citaId" value={cita.id} />
+                 
+                 <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">Asignar Veterinario</label>
+                    <select name="veterinarioId" required class="w-full p-2 rounded-lg border border-gray-300 text-sm">
+                        <option value="">Seleccionar...</option>
+                        {veterinarios.map(vet => (
+                            <option value={vet.id}>{vet.nombre}</option>
+                        ))}
+                    </select>
+                 </div>
+
+                 <div class="pt-2 flex gap-2">
+                    <button type="submit" name="accion" value="confirmar" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-2 rounded-lg text-sm transition-colors">
+                        ✅ Confirmar
+                    </button>
+                    <button type="button" onclick={`rechazarCita('${cita.id}')`} class="flex-1 bg-red-100 hover:bg-red-200 text-red-600 font-bold py-2 rounded-lg text-sm transition-colors">
+                        ❌ Rechazar
+                    </button>
+                 </div>
+              </form>
+           </div>
+        </div>
+      ))}
+    </div>
+  )}
+
+  <script>
+    window.handleAsignar = async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+        const citaId = formData.get('citaId');
+        const veterinarioId = formData.get('veterinarioId');
+
+        try {
+            const res = await fetch(`/api/citas/${citaId}`, {
+                method: 'PUT', // Update status y vet
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    estado: 'confirmada',
+                    veterinarioId
+                })
+            });
+            if (res.ok) window.location.reload();
+            else alert('Error al confirmar');
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
+    window.rechazarCita = async (id) => {
+        if(!confirm('¿Estás seguro de rechazar esta solicitud?')) return;
+        try {
+            const res = await fetch(`/api/citas/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    estado: 'cancelada'
+                })
+            });
+            if (res.ok) window.location.reload();
+        } catch (err) { console.error(err); }
+    };
+  </script>
+</DashboardLayout>

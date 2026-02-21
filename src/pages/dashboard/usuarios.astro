@@ -1,0 +1,272 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import { requireRole } from '../../lib/auth';
+import { Database } from '../../lib/db';
+
+// Solo admins pueden acceder
+const { user, redirect } = requireRole(Astro.cookies, ['administrador']);
+if (redirect) return Astro.redirect(redirect);
+
+// Obtener todos los usuarios
+const todosLosUsuarios = Database.getAllUsers();
+
+const roleColors = {
+  administrador: 'from-purple-400 to-purple-500',
+  veterinario: 'from-blue-400 to-blue-500',
+  recepcionista: 'from-pink-400 to-pink-500',
+  cliente: 'from-green-400 to-green-500'
+};
+
+const roleIcons = {
+  administrador: '👑',
+  veterinario: '⚕️',
+  recepcionista: '🔔',
+  cliente: '👤' // Usar ícono genérico para cliente
+};
+
+const roleLabels = {
+  administrador: 'Administrador',
+  veterinario: 'Veterinario',
+  recepcionista: 'Recepcionista',
+  cliente: 'Cliente'
+};
+
+const pageTitle = 'Gestión de Usuarios';
+---
+
+<DashboardLayout title={pageTitle} user={user!}>
+  <!-- Header -->
+  <div class="mb-8 flex justify-between items-end">
+    <div>
+      <h1 class="text-4xl font-black text-gray-800 mb-2">Usuarios 👥</h1>
+      <p class="text-gray-600 font-semibold">
+        Total: {todosLosUsuarios.length} usuario(s) registrado(s)
+      </p>
+    </div>
+    <button 
+      onclick="document.getElementById('modalNuevoUsuario').showModal()"
+      class="bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold py-3 px-6 rounded-xl shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 flex items-center gap-2"
+    >
+      <span>➕</span> Nuevo Usuario Staff
+    </button>
+  </div>
+
+  <!-- Lista de Usuarios -->
+  <div class="bg-white rounded-3xl shadow-xl shadow-gray-200/70 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm text-left text-gray-500">
+        <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+          <tr>
+            <th scope="col" class="px-6 py-3">Usuario</th>
+            <th scope="col" class="px-6 py-3">Email</th>
+            <th scope="col" class="px-6 py-3">Rol</th>
+            <th scope="col" class="px-6 py-3">Fecha Registro</th>
+            <th scope="col" class="px-6 py-3">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {todosLosUsuarios.map((usuario) => (
+            <tr class="bg-white border-b hover:bg-gray-50">
+              <th scope="row" class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                <div class="flex items-center gap-3">
+                   <div class={`w-8 h-8 rounded-full bg-gradient-to-br ${roleColors[usuario.rol] || 'from-gray-400 to-gray-500'} flex items-center justify-center text-white shadow-sm`}>
+                      {roleIcons[usuario.rol] || '👤'}
+                   </div>
+                   <div class="font-bold text-gray-700">{usuario.nombre}</div>
+                </div>
+              </th>
+              <td class="px-6 py-4">{usuario.email}</td>
+              <td class="px-6 py-4">
+                 <span class={`bg-gradient-to-r ${roleColors[usuario.rol] || 'from-gray-400 to-gray-500'} text-white text-xs font-bold px-2.5 py-0.5 rounded shadow-sm`}>
+                    {roleLabels[usuario.rol] || usuario.rol}
+                 </span>
+              </td>
+              <td class="px-6 py-4">{new Date(usuario.createdAt).toLocaleDateString()}</td>
+              <td class="px-6 py-4">
+                 <div class="flex gap-2">
+                    <button onclick={`editarUsuario('${usuario.id}', '${usuario.nombre.replace(/'/g, "\\'")}', '${usuario.email}', '${usuario.rol}')`} class="font-medium text-blue-600 hover:underline">Editar</button>
+                    <button onclick={`eliminarUsuario('${usuario.id}')`} class="font-medium text-red-600 hover:underline">Eliminar</button>
+                 </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Nuevo Usuario -->
+  <dialog id="modalNuevoUsuario" class="modal p-0 rounded-3xl shadow-2xl backdrop:bg-black/50">
+    <div class="w-full max-w-lg bg-white p-8">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-2xl font-black text-gray-800">Nuevo Usuario Staff</h3>
+        <form method="dialog">
+          <button class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 font-bold">✕</button>
+        </form>
+      </div>
+      
+      <form id="formNuevoUsuario" class="space-y-4">
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">Nombre Completo</label>
+            <input type="text" name="nombre" required class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold">
+        </div>
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">Email</label>
+            <input type="email" name="email" required class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold">
+        </div>
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">Contraseña</label>
+            <input type="password" name="password" required minlength="6" class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold">
+        </div>
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">Rol</label>
+            <select name="rol" required class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold bg-white">
+                <option value="veterinario">Veterinario</option>
+                <option value="recepcionista">Recepcionista</option>
+                <option value="administrador">Administrador</option>
+            </select>
+        </div>
+
+        <button type="submit" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all mt-4">
+            Crear Usuario
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal Editar Usuario -->
+  <dialog id="modalEditarUsuario" class="modal p-0 rounded-3xl shadow-2xl backdrop:bg-black/50">
+    <div class="w-full max-w-lg bg-white p-8">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-2xl font-black text-gray-800">Editar Usuario</h3>
+        <form method="dialog">
+          <button class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 font-bold">✕</button>
+        </form>
+      </div>
+      
+      <form id="formEditarUsuario" class="space-y-4">
+        <input type="hidden" name="id" id="edit_id">
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">Nombre Completo</label>
+            <input type="text" name="nombre" id="edit_nombre" required class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold">
+        </div>
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">Email</label>
+            <input type="email" name="email" id="edit_email" required class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold">
+        </div>
+        
+        <!-- Nota sobre contraseña -->
+        <div class="bg-yellow-50 p-3 rounded-lg border border-yellow-100 text-xs text-yellow-800 font-medium">
+           Nota: La contraseña no se puede cambiar desde aquí por seguridad.
+        </div>
+        
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">Rol</label>
+            <select name="rol" id="edit_rol" required class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold bg-white">
+                <option value="veterinario">Veterinario</option>
+                <option value="recepcionista">Recepcionista</option>
+                <option value="administrador">Administrador</option>
+                <option value="cliente">Cliente</option>
+            </select>
+        </div>
+
+        <button type="submit" class="w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all mt-4">
+            Guardar Cambios
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <script>
+    // Crear Usuario
+    const form = document.getElementById('formNuevoUsuario');
+    form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target as HTMLFormElement);
+        const data = Object.fromEntries(formData);
+        
+        try {
+            const res = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            
+            if (result.success) {
+                window.location.reload();
+            } else {
+                alert(result.message || 'Error al crear usuario');
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Error de conexión');
+        }
+    });
+
+    // Editar Usuario (Frontend Handler)
+    const formEditar = document.getElementById('formEditarUsuario');
+    formEditar?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target as HTMLFormElement);
+        const id = formData.get('id');
+        const updates = {
+            nombre: formData.get('nombre'),
+            email: formData.get('email'),
+            rol: formData.get('rol')
+        };
+        
+        try {
+            const res = await fetch(`/api/users/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updates)
+            });
+            
+            if (res.ok) {
+                window.location.reload();
+            } else {
+                alert('Error al actualizar usuario');
+            }
+        } catch(err) {
+            console.error(err);
+            alert('Error de conexión');
+        }
+    });
+
+    // Error handling update for Eliminar Usuario
+    window.eliminarUsuario = async (id) => {
+        if(!confirm('¿Estás seguro de eliminar este usuario? Esta acción no se puede deshacer.\\n\\nNota: No puedes eliminar tu propia cuenta.')) return;
+        
+        try {
+            const res = await fetch(`/api/users/${id}`, {
+                method: 'DELETE'
+            });
+            const data = await res.json();
+            
+            if (res.ok) {
+                window.location.reload();
+            } else {
+                alert(data.message || 'Error al eliminar usuario');
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Error de conexión');
+        }
+    }
+
+    // Abrir Modal Editar
+    window.editarUsuario = (id, nombre, email, rol) => {
+        const modal = document.getElementById('modalEditarUsuario');
+        if (!modal) return;
+        
+        // Populate fields
+        (document.getElementById('edit_id') as HTMLInputElement).value = id;
+        (document.getElementById('edit_nombre') as HTMLInputElement).value = nombre;
+        (document.getElementById('edit_email') as HTMLInputElement).value = email;
+        (document.getElementById('edit_rol') as HTMLInputElement).value = rol;
+        
+        (modal as HTMLDialogElement).showModal();
+    }
+  </script>
+</DashboardLayout>

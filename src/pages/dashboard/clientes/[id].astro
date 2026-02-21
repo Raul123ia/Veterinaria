@@ -1,0 +1,461 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import { requireAuth } from '../../../lib/auth';
+import { Database } from '../../../lib/db';
+
+const { user, redirect } = requireAuth(Astro.cookies);
+if (redirect) return Astro.redirect(redirect);
+
+const { id } = Astro.params;
+const cliente = Database.getClientById(id!);
+
+if (!cliente) {
+  return Astro.redirect('/dashboard/clientes');
+}
+
+const mascotas = Database.getMascotasByCliente(cliente.id);
+const allUsers = Database.getAllUsers();
+const veterinarios = allUsers.filter(u => u.rol === 'veterinario');
+---
+
+<DashboardLayout title={`Cliente: ${cliente.nombre}`} user={user!}>
+  <div class="max-w-4xl mx-auto pb-12">
+    <!-- Header -->
+    <div class="mb-8 flex items-center gap-4">
+      <a 
+        href="/dashboard/clientes" 
+        class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:text-indigo-600 hover:bg-slate-200 transition-all font-bold group"
+      >
+        <span class="group-hover:-translate-x-0.5 transition-transform text-xl">←</span>
+      </a>
+      <div>
+        <h1 class="text-3xl font-black text-gray-800">{cliente.nombre}</h1>
+        <p class="text-sm text-gray-500 font-medium">Detalle del cliente y sus mascotas</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      
+      <!-- Columna Izquierda: Info Cliente -->
+      <div class="lg:col-span-1 space-y-6">
+        <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100">
+          <div class="flex items-center gap-4 mb-6">
+            <div class="w-16 h-16 rounded-full bg-gradient-to-br from-indigo-100 to-purple-100 flex items-center justify-center text-3xl shadow-inner">
+              👤
+            </div>
+            <div>
+              <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Cliente desde</p>
+              <p class="text-sm font-semibold text-gray-700">{new Date(cliente.createdAt).toLocaleDateString()}</p>
+            </div>
+          </div>
+          
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Email</label>
+              <div class="flex items-center gap-2 text-gray-700 font-medium break-all">
+                <span class="text-indigo-400">✉️</span> 
+                <a href={`mailto:${cliente.email}`} class="hover:text-indigo-600 transition-colors">{cliente.email}</a>
+              </div>
+            </div>
+            
+            <div>
+              <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">Teléfono</label>
+              <div class="flex items-center gap-2 text-gray-700 font-medium">
+                <span class="text-indigo-400">📱</span> 
+                <a href={`tel:${cliente.telefono}`} class="hover:text-indigo-600 transition-colors">{cliente.telefono}</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna Derecha: Mascotas -->
+      <div class="lg:col-span-2 space-y-8">
+        
+        <!-- Lista de Mascotas -->
+        <div>
+          <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+            <span>🐾</span> Mascotas Registradas
+            <span class="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full">{mascotas.length}</span>
+          </h2>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {mascotas.map(mascota => (
+              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
+                <div class="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-bl-full -mr-4 -mt-4 transition-transform group-hover:scale-110"></div>
+                
+                <div class="relative z-10">
+                  <div class="flex justify-between items-start mb-2">
+                    <h3 class="text-lg font-black text-gray-800">{mascota.nombre}</h3>
+                    <span class="text-2xl pt-1 pr-1">
+                      {mascota.tipo === 'perro' ? '🐕' : mascota.tipo === 'gato' ? '🐈' : mascota.tipo === 'ave' ? '🦜' : '🐾'}
+                    </span>
+                  </div>
+                  
+                  <div class="space-y-1 text-sm text-gray-600 mb-3">
+                    <p><span class="opacity-60">Raza:</span> <span class="font-semibold">{mascota.raza || 'N/A'}</span></p>
+                    <p><span class="opacity-60">Edad:</span> <span class="font-semibold">{mascota.edad || 0} años</span></p>
+                  </div>
+                  
+                  <div class="flex gap-2 mt-4 pt-3 border-t border-slate-50">
+                    <button onclick={`openCitaModal('${mascota.id}', '${mascota.nombre}', '${mascota.tipo}')`} class="flex-1 py-1.5 text-xs font-bold text-center text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors">
+                      Nueva Cita
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {mascotas.length === 0 && (
+              <div class="col-span-full py-8 text-center bg-slate-50/50 rounded-2xl border-2 border-dashed border-slate-200">
+                <p class="text-gray-400 text-sm italic">Este cliente aún no tiene mascotas.</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <!-- Formulario Agregar Mascota -->
+        <div class="bg-gradient-to-br from-white to-slate-50 rounded-3xl p-6 sm:p-8 shadow-lg border border-slate-100">
+          <h3 class="text-lg font-black text-gray-800 mb-6 flex items-center gap-2">
+            <span class="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center shadow-lg shadow-indigo-200 text-sm">＋</span>
+            Agregar Nueva Mascota
+          </h3>
+          
+          <form id="addPetForm" class="space-y-5">
+            <input type="hidden" name="clienteId" value={cliente.id} />
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-gray-500 uppercase tracking-tight mb-1">Nombre</label>
+                <input type="text" name="nombre" required placeholder="Ej. Firulais" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all font-semibold" />
+              </div>
+              
+              <div>
+                <label class="block text-xs font-bold text-gray-500 uppercase tracking-tight mb-1">Tipo</label>
+                <select name="tipo" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all font-semibold bg-white cursor-pointer">
+                  <option value="perro">🐕 Perro</option>
+                  <option value="gato">🐈 Gato</option>
+                  <option value="ave">🦜 Ave</option>
+                  <option value="roedor">🐹 Roedor</option>
+                  <option value="reptil">🦎 Reptil</option>
+                  <option value="otro">🐾 Otro</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-gray-500 uppercase tracking-tight mb-1">Raza (Opcional)</label>
+                <input type="text" name="raza" placeholder="Ej. Labrador" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all font-semibold" />
+              </div>
+              
+              <div>
+                <label class="block text-xs font-bold text-gray-500 uppercase tracking-tight mb-1">Edad (Años)</label>
+                <input type="number" name="edad" min="0" placeholder="0" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all font-semibold" />
+              </div>
+            </div>
+
+            <div id="statusMessage" class="hidden text-center text-sm font-bold p-3 rounded-lg"></div>
+
+            <button type="submit" id="submitBtn" class="w-full py-3.5 bg-gray-900 hover:bg-black text-white font-bold rounded-xl shadow-lg shadow-gray-200 transition-all transform active:scale-95 flex items-center justify-center gap-2">
+              <span>Guardar Nueva Mascota</span>
+              <span class="text-xl">✨</span>
+            </button>
+          </form>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Nueva Cita -->
+  <dialog id="modalNuevaCita" class="modal p-0 rounded-3xl shadow-2xl backdrop:bg-black/50">
+    <div class="w-full max-w-lg bg-white p-8 animate-fade-in-up">
+      <div class="flex justify-between items-center mb-6 border-b border-gray-100 pb-4">
+        <h3 class="text-2xl font-black text-gray-800 flex items-center gap-2">
+           <span class="text-2xl">📅</span> Agendar Cita
+        </h3>
+        <form method="dialog">
+          <button class="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-500 font-bold transition-colors">✕</button>
+        </form>
+      </div>
+
+      <form id="formNuevaCita" class="space-y-5">
+        <input type="hidden" name="clienteId" value={cliente.id}>
+        <input type="hidden" name="clienteNombre" value={cliente.nombre}>
+        <input type="hidden" name="clienteEmail" value={cliente.email}>
+        <input type="hidden" name="clienteTelefono" value={cliente.telefono}>
+        <input type="hidden" name="mascotaId" id="cita_mascotaId">
+        <input type="hidden" name="tipoMascota" id="cita_tipoMascota">
+        <input type="hidden" name="nombreMascota" id="cita_nombreMascota">
+
+        <div class="bg-gradient-to-r from-indigo-50 to-purple-50 p-4 rounded-xl border border-indigo-100 flex items-center gap-3">
+           <span class="text-2xl">🐾</span>
+           <div>
+               <p class="text-xs font-bold text-gray-400 uppercase tracking-widest">Paciente</p>
+               <p id="cita_mascotaDisplay" class="text-lg font-black text-indigo-900"></p>
+           </div>
+        </div>
+
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-2">Motivo de Consulta</label>
+            <textarea name="motivo" required rows="2" placeholder="Describe brevemente la razón de la visita..." class="w-full px-4 py-3 rounded-xl border-2 border-gray-100 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 transition-all outline-none font-medium resize-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+             <div>
+                <label class="block text-sm font-bold text-gray-700 mb-2">Fecha Deseada</label>
+                <input type="date" name="fecha" id="cita_fecha" required min={new Date().toISOString().split('T')[0]} class="w-full px-4 py-3 rounded-xl border-2 border-gray-100 focus:border-indigo-400 focus:outline-none font-semibold text-gray-600">
+            </div>
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-2">Hora Preferida</label>
+                <select name="hora" id="cita_hora" required class="w-full px-4 py-3 rounded-xl border-2 border-gray-100 focus:border-indigo-400 focus:outline-none font-semibold bg-white text-gray-600 cursor-pointer">
+                    <option value="">Selecciona...</option>
+                    {[9, 10, 11, 12, 13, 15, 16, 17, 18].map(h => {
+                        const time = `${h.toString().padStart(2, '0')}:00`;
+                        return <option value={time}>{time}</option>
+                    })}
+                </select>
+            </div>
+        </div>
+
+        <div>
+           <label class="block text-sm font-bold text-gray-700 mb-2">Veterinario Asignado</label>
+           <div class="relative">
+             {user.rol === 'veterinario' ? (
+                <>
+                  <input type="text" value={user.nombre} disabled class="w-full px-4 py-3 rounded-xl border-2 border-gray-100 bg-gray-50 text-gray-500 font-bold" />
+                  <input type="hidden" name="veterinarioId" id="cita_veterinarioId" value={user.id} />
+                  <input type="hidden" name="veterinarioNombre" value={user.nombre} />
+                  <p class="text-xs text-gray-400 mt-1 font-medium ml-1">Asignado automáticamente a ti</p>
+                </>
+             ) : (
+                <>
+                  <select name="veterinarioId" id="cita_veterinarioId" required class="w-full px-4 py-3 rounded-xl border-2 border-gray-100 focus:border-indigo-400 focus:outline-none font-semibold bg-white text-gray-600 cursor-pointer appearance-none">
+                      <option value="">Seleccionar Veterinario...</option>
+                      {veterinarios.map(v => (
+                          <option value={v.id}>{v.nombre}</option>
+                      ))}
+                  </select>
+                  <div class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400 font-bold">▼</div>
+                </>
+             )}
+           </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+             <label class="flex items-center gap-2 cursor-pointer group">
+                  <input type="checkbox" name="notifyEmail" class="w-5 h-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 transition-all checked:scale-110" checked />
+                  <span class="text-sm font-medium text-gray-600 group-hover:text-indigo-600 transition-colors">📧 Notificar por Correo</span>
+             </label>
+             <label class="flex items-center gap-2 cursor-pointer group">
+                  <input type="checkbox" name="notifyWhatsapp" class="w-5 h-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 transition-all checked:scale-110" checked />
+                  <span class="text-sm font-medium text-gray-600 group-hover:text-emerald-500 transition-colors">📱 Abrir WhatsApp</span>
+             </label>
+        </div>
+
+        <div id="citaStatus" class="hidden animate-pulse"></div>
+
+        <button type="submit" id="btnAgendar" class="w-full bg-gradient-to-r from-gray-800 to-black hover:from-gray-700 hover:to-gray-900 text-white font-bold py-4 rounded-xl shadow-lg hover:shadow-xl hover:scale-[1.01] active:scale-95 transition-all text-lg flex items-center justify-center gap-2 mt-2">
+            <span>📅 Confirmar Cita</span>
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <script>
+    const form = document.getElementById('addPetForm');
+    const statusMessage = document.getElementById('statusMessage');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData.entries());
+
+      const originalBtnText = submitBtn.innerHTML;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="animate-spin inline-block">⏳</span> Guardando...';
+
+      try {
+        const response = await fetch('/api/mascotas', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            statusMessage.textContent = '¡Mascota agregada! Recargando...';
+            statusMessage.className = 'block text-center text-sm font-bold p-3 rounded-lg bg-emerald-100 text-emerald-700';
+            
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+        } else {
+            statusMessage.textContent = result.message || 'Error al guardar';
+            statusMessage.className = 'block text-center text-sm font-bold p-3 rounded-lg bg-red-100 text-red-700';
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnText;
+        }
+
+      } catch (error) {
+        statusMessage.textContent = 'Error de conexión';
+        statusMessage.className = 'block text-center text-sm font-bold p-3 rounded-lg bg-red-100 text-red-700';
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+      }
+    });
+
+    // ========== LÓGICA AGENDAR CITA MODAL ==========
+    
+    // Función disponible globalmente
+    window.openCitaModal = (mascotaId, mascotaNombre, tipoMascota) => {
+        const modal = document.getElementById('modalNuevaCita');
+        if (!modal) return;
+        
+        // Asignar valores a los inputs ocultos
+        const idInput = document.getElementById('cita_mascotaId');
+        const tipoInput = document.getElementById('cita_tipoMascota');
+        const nombreInput = document.getElementById('cita_nombreMascota');
+        
+        if (idInput) idInput.value = mascotaId;
+        // Asegurar que tipoMascota tenga un valor válido
+        if (tipoInput) {
+            tipoInput.value = (tipoMascota && tipoMascota !== 'undefined' && tipoMascota !== 'null') ? tipoMascota : 'otro';
+        }
+        if (nombreInput) nombreInput.value = mascotaNombre;
+        
+        const display = document.getElementById('cita_mascotaDisplay');
+        if (display) display.textContent = mascotaNombre;
+        
+        modal.showModal();
+    };
+
+    const formCita = document.getElementById('formNuevaCita');
+    const citaStatus = document.getElementById('citaStatus');
+    const btnAgendar = document.getElementById('btnAgendar');
+    
+    // Disponibilidad
+    const fechaInput = document.getElementById('cita_fecha');
+    const horaInput = document.getElementById('cita_hora');
+    const vetInput = document.getElementById('cita_veterinarioId');
+
+    async function checkAvailability() {
+        if (!fechaInput || !horaInput || !vetInput) return;
+        
+        const fecha = fechaInput.value;
+        const hora = horaInput.value;
+        const vetId = vetInput.value;
+
+        if (!fecha || !hora || !vetId) return;
+
+        // Visual feedback check
+        if (btnAgendar) {
+            btnAgendar.disabled = true;
+            btnAgendar.classList.add('opacity-50', 'cursor-not-allowed');
+        }
+        
+        try {
+            const res = await fetch(`/api/citas/availability?veterinarioId=${vetId}&fecha=${fecha}&hora=${hora}`);
+            const data = await res.json();
+            
+            if (citaStatus) {
+                if (!data.available) {
+                    citaStatus.innerHTML = `⚠️ <span class="font-bold">${data.message}</span>`;
+                    citaStatus.className = 'block p-4 rounded-xl text-sm text-center bg-amber-50 text-amber-600 border border-amber-200 shadow-sm animate-pulse';
+                } else {
+                    citaStatus.textContent = '';
+                    citaStatus.className = 'hidden';
+                    if (btnAgendar) {
+                        btnAgendar.disabled = false;
+                        btnAgendar.classList.remove('opacity-50', 'cursor-not-allowed');
+                    }
+                }
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    fechaInput?.addEventListener('change', checkAvailability);
+    horaInput?.addEventListener('change', checkAvailability);
+    vetInput?.addEventListener('change', checkAvailability);
+
+    formCita?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(formCita);
+        const data = Object.fromEntries(formData);
+        
+        // Resolver nombre veterinario si es select
+        if (vetInput && vetInput.tagName === 'SELECT') {
+             const sel = vetInput;
+             if (sel.selectedIndex >= 0) {
+                 data.veterinarioNombre = sel.options[sel.selectedIndex].text;
+             }
+        } else if (vetInput) {
+             // Es input hidden o disabled (veterinario logueado)
+             // Intentar buscar el nombre en un input hidden hermano o usar el nombre del usuario logueado en backend
+             // O simplemente dejar que backend lo resuelva con ID
+        }
+
+        const originalBtnText = btnAgendar ? btnAgendar.innerHTML : 'Confirmar';
+        if (btnAgendar) {
+            btnAgendar.disabled = true;
+            btnAgendar.innerHTML = '<span class="animate-spin text-xl">⏳</span> Procesando...';
+        }
+
+        try {
+            const res = await fetch('/api/citas', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+
+            if (result.success) {
+                if (citaStatus) {
+                    citaStatus.innerHTML = '✅ <span class="font-bold">¡Cita Agendada Exitosamente!</span>';
+                    citaStatus.className = 'block p-4 rounded-xl text-center bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-sm animate-bounce';
+                }
+                setTimeout(() => window.location.reload(), 1500);
+
+                // ============ NUEVO: ENVIAR WHATSAPP ============
+                // Si el usuario marcó WhatsApp, abrir en nueva pestaña
+                if (result.cita && data.notifyWhatsapp === 'on' && result.cita.clienteTelefono) {
+                     const telefono = result.cita.clienteTelefono.replace(/\D/g, ''); // Limpiar el número
+                     const origin = window.location.origin;
+                     const mensaje = `Hola ${result.cita.clienteNombre}! 🐾\nSe ha agendado una cita para *${result.cita.nombreMascota}* el día ${result.cita.fecha} a las ${result.cita.hora}.\n\nPor favor confirma aquí: ${origin}/citas/confirmada?id=${result.cita.id}`;
+                     
+                     // Enviar mensaje en segundo plano (si es la app de escritorio) o nueva pestaña
+                     window.open(`https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`, '_blank');
+                }
+                // ================================================
+
+            } else {
+                 if (citaStatus) {
+                    citaStatus.innerHTML = `❌ <span class="font-bold">${result.message}</span>`;
+                    citaStatus.className = 'block p-4 rounded-xl text-center bg-red-50 text-red-600 border border-red-200 shadow-sm animate-shake';
+                 }
+                 if (btnAgendar) {
+                    btnAgendar.disabled = false;
+                    btnAgendar.innerHTML = originalBtnText;
+                 }
+            }
+        } catch (error) {
+            if (citaStatus) {
+                citaStatus.innerHTML = `❌ <span class="font-bold">Error de conexión</span>`;
+                citaStatus.className = 'block p-4 rounded-xl text-center bg-red-50 text-red-600 border border-red-200 shadow-sm';
+            }
+            if (btnAgendar) {
+                btnAgendar.disabled = false;
+                btnAgendar.innerHTML = originalBtnText;
+            }
+        }
+    });
+
+
+  </script>
+</DashboardLayout>

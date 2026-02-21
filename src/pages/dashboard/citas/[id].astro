@@ -1,0 +1,333 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import { requireAuth } from '../../../lib/auth';
+import { Database } from '../../../lib/db';
+
+// Proteger la página
+const { user, redirect } = requireAuth(Astro.cookies);
+if (redirect) return Astro.redirect(redirect);
+
+// Obtener la cita
+const citaId = Astro.params.id;
+const cita = Database.getCitaById(citaId!);
+
+if (!cita) {
+  return Astro.redirect('/dashboard/citas');
+}
+
+// Verificar permisos
+if (user!.rol === 'veterinario' && cita.veterinarioId !== user!.id) {
+  return Astro.redirect('/dashboard/citas');
+}
+
+// Obtener veterinarios para asignar
+const todosLosUsuarios = Database.getAllUsers();
+const veterinarios = todosLosUsuarios.filter(u => u.rol === 'veterinario');
+
+const pageTitle = `Cita - ${cita.nombreMascota}`;
+
+const estadoColors = {
+  pendiente: 'bg-yellow-100 text-yellow-700 border-yellow-300',
+  confirmada: 'bg-green-100 text-green-700 border-green-300',
+  'en-curso': 'bg-blue-100 text-blue-700 border-blue-300',
+  completada: 'bg-gray-100 text-gray-700 border-gray-300',
+  cancelada: 'bg-red-100 text-red-700 border-red-300'
+};
+
+const tipoMascotaIcons = {
+  perro: '🐕',
+  gato: '🐈',
+  ave: '🦜',
+  roedor: '🐹',
+  reptil: '🦎',
+  otro: '🐾'
+};
+
+const fecha = new Date(cita.fecha);
+const fechaFormateada = fecha.toLocaleDateString('es-ES', { 
+  year: 'numeric', 
+  month: 'long', 
+  day: 'numeric' 
+});
+---
+
+<DashboardLayout title={pageTitle} user={user!}>
+  <!-- Header -->
+  <div class="mb-8">
+    <div class="flex items-center gap-4 mb-4">
+      <a 
+        href="/dashboard/citas"
+        class="w-12 h-12 bg-gray-200 hover:bg-gray-300 rounded-full flex items-center justify-center font-bold text-gray-700 transition-colors"
+      >
+        ←
+      </a>
+      <div class="flex-1">
+        <h1 class="text-4xl font-black text-gray-800">Detalles de la Cita</h1>
+      </div>
+      <span class={`px-6 py-3 rounded-full text-sm font-bold border-2 ${estadoColors[cita.estado]}`}>
+        {cita.estado.charAt(0).toUpperCase() + cita.estado.slice(1)}
+      </span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <!-- Información Principal -->
+    <div class="lg:col-span-2 space-y-6">
+      <!-- Mascota -->
+      <div class="bg-white rounded-3xl shadow-xl shadow-gray-200/70 p-8">
+        <div class="flex items-center gap-4 mb-6">
+          <div class="w-20 h-20 bg-gradient-to-br from-pink-200 to-orange-200 rounded-full flex items-center justify-center text-4xl">
+            {tipoMascotaIcons[cita.tipoMascota]}
+          </div>
+          <div>
+            <h2 class="text-3xl font-black text-gray-800">{cita.nombreMascota}</h2>
+            <p class="text-gray-500 font-bold">
+              {cita.tipoMascota.charAt(0).toUpperCase() + cita.tipoMascota.slice(1)}
+            </p>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <p class="text-sm font-bold text-gray-500 mb-1">Cliente</p>
+            <p class="text-xl font-black text-gray-800">{cita.clienteNombre}</p>
+          </div>
+          
+          {cita.clienteEmail && (
+            <div>
+              <p class="text-sm font-bold text-gray-500 mb-1">Email</p>
+              <p class="text-lg font-semibold text-gray-700">{cita.clienteEmail}</p>
+            </div>
+          )}
+          
+          {cita.clienteTelefono && (
+            <div>
+              <p class="text-sm font-bold text-gray-500 mb-1">Teléfono</p>
+              <p class="text-lg font-semibold text-gray-700">{cita.clienteTelefono}</p>
+            </div>
+          )}
+
+          <div>
+            <p class="text-sm font-bold text-gray-500 mb-1">Motivo de Consulta</p>
+            <p class="text-lg font-semibold text-gray-700">{cita.motivo}</p>
+          </div>
+
+          {cita.notas && (
+            <div>
+              <p class="text-sm font-bold text-gray-500 mb-1">Notas</p>
+              <p class="text-lg font-semibold text-gray-700">{cita.notas}</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <!-- Formulario de Edición (solo si no está cancelada o completada y no es cliente) -->
+      {(cita.estado !== 'cancelada' && cita.estado !== 'completada' && user.rol !== 'cliente') && (
+        <div class="bg-white rounded-3xl shadow-xl shadow-gray-200/70 p-8">
+          <h3 class="text-2xl font-black text-gray-800 mb-6">Actualizar Cita</h3>
+          
+          <form id="updateForm" class="space-y-4">
+            <div>
+              <label for="estado" class="block text-sm font-bold text-gray-700 mb-2">
+                Estado
+              </label>
+              <select 
+                id="estado" 
+                name="estado"
+                class="w-full px-4 py-3 rounded-2xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold bg-white"
+              >
+                <option value="pendiente" selected={cita.estado === 'pendiente'}>Pendiente</option>
+                <option value="confirmada" selected={cita.estado === 'confirmada'}>Confirmada</option>
+                <option value="en-curso" selected={cita.estado === 'en-curso'}>En Curso</option>
+                <option value="completada">Completada</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="veterinarioId" class="block text-sm font-bold text-gray-700 mb-2">
+                Veterinario Asignado
+              </label>
+              <select 
+                id="veterinarioId" 
+                name="veterinarioId"
+                class="w-full px-4 py-3 rounded-2xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold bg-white"
+              >
+                <option value="">Sin asignar</option>
+                {veterinarios.map(vet => (
+                  <option value={vet.id} selected={cita.veterinarioId === vet.id}>
+                    {vet.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {user.rol === 'veterinario' && (
+              <div>
+                <label for="diagnostico" class="block text-sm font-bold text-gray-700 mb-2">
+                  Diagnóstico Médico
+                </label>
+                <textarea 
+                  id="diagnostico" 
+                  name="diagnostico"
+                  rows="4"
+                  class="w-full px-4 py-3 rounded-2xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold resize-none bg-blue-50"
+                  placeholder="Detalles del diagnóstico..."
+                >{cita.diagnostico || ''}</textarea>
+              </div>
+            )}
+
+            <div>
+              <label for="notas" class="block text-sm font-bold text-gray-700 mb-2">
+                {user.rol === 'veterinario' ? 'Notas Internas / SOAP' : 'Notas Adicionales'}
+              </label>
+              <textarea 
+                id="notas" 
+                name="notas"
+                rows="3"
+                class="w-full px-4 py-3 rounded-2xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold resize-none"
+                placeholder="Agregar observaciones..."
+              >{cita.notas || ''}</textarea>
+            </div>
+
+            <div id="updateError" class="hidden bg-red-100 border-2 border-red-300 text-red-700 px-4 py-3 rounded-2xl font-semibold text-sm"></div>
+            <div id="updateSuccess" class="hidden bg-green-100 border-2 border-green-300 text-green-700 px-4 py-3 rounded-2xl font-semibold text-sm"></div>
+
+            <button 
+              type="submit"
+              class="w-full bg-gradient-to-br from-blue-400 to-blue-500 text-white font-bold py-4 rounded-full shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-300"
+            >
+              Guardar Cambios
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+
+    <!-- Sidebar con información adicional -->
+    <div class="space-y-6">
+      <!-- Fecha y Hora -->
+      <div class="bg-white rounded-3xl shadow-xl shadow-gray-200/70 p-6">
+        <h3 class="text-xl font-black text-gray-800 mb-4">📅 Fecha y Hora</h3>
+        <div class="space-y-3">
+          <div>
+            <p class="text-sm font-bold text-gray-500 mb-1">Fecha</p>
+            <p class="text-lg font-black text-gray-800">{fechaFormateada}</p>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-gray-500 mb-1">Hora</p>
+            <p class="text-lg font-black text-gray-800">{cita.hora}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Veterinario -->
+      {cita.veterinarioNombre && (
+        <div class="bg-white rounded-3xl shadow-xl shadow-gray-200/70 p-6">
+          <h3 class="text-xl font-black text-gray-800 mb-4">⚕️ Veterinario</h3>
+          <p class="text-lg font-semibold text-gray-700">{cita.veterinarioNombre}</p>
+        </div>
+      )}
+
+      <!-- Acciones -->
+      {(cita.estado !== 'cancelada' && cita.estado !== 'completada') && (
+        <div class="bg-white rounded-3xl shadow-xl shadow-gray-200/70 p-6">
+          <h3 class="text-xl font-black text-gray-800 mb-4">⚙️ Acciones</h3>
+          <button 
+            id="cancelBtn"
+            class="w-full bg-gradient-to-br from-red-400 to-red-500 text-white font-bold py-3 rounded-full shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-300"
+          >
+            Cancelar Cita
+          </button>
+        </div>
+      )}
+
+      <!-- Información del sistema -->
+      <div class="bg-gray-100 rounded-3xl p-6">
+        <h3 class="text-sm font-black text-gray-600 mb-3">Información del Sistema</h3>
+        <div class="space-y-2 text-xs text-gray-600 font-semibold">
+          <p>ID: {cita.id}</p>
+          <p>Creada: {new Date(cita.createdAt).toLocaleString('es-ES')}</p>
+          <p>Actualizada: {new Date(cita.updatedAt).toLocaleString('es-ES')}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script define:vars={{ citaId }}>
+    // Actualizar cita
+    const updateForm = document.getElementById('updateForm');
+    if (updateForm) {
+      updateForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const formData = new FormData(updateForm);
+        const veterinarioId = formData.get('veterinarioId');
+        
+        let veterinarioNombre = undefined;
+        if (veterinarioId) {
+          const select = document.getElementById('veterinarioId');
+          veterinarioNombre = select.options[select.selectedIndex].text;
+        }
+        
+        const data = {
+          estado: formData.get('estado'),
+          veterinarioId: veterinarioId || undefined,
+          veterinarioNombre,
+          notas: formData.get('notas'),
+          diagnostico: formData.get('diagnostico')
+        };
+
+        try {
+          const response = await fetch(`/api/citas/${citaId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+          });
+
+          const result = await response.json();
+
+          if (result.success) {
+            const successMsg = document.getElementById('updateSuccess');
+            successMsg.textContent = '¡Cita actualizada exitosamente!';
+            successMsg.classList.remove('hidden');
+            setTimeout(() => {
+              window.location.reload();
+            }, 1500);
+          } else {
+            const errorMsg = document.getElementById('updateError');
+            errorMsg.textContent = result.message || 'Error al actualizar';
+            errorMsg.classList.remove('hidden');
+          }
+        } catch (error) {
+          const errorMsg = document.getElementById('updateError');
+          errorMsg.textContent = 'Error de conexión';
+          errorMsg.classList.remove('hidden');
+        }
+      });
+    }
+
+    // Cancelar cita
+    const cancelBtn = document.getElementById('cancelBtn');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', async () => {
+        if (!confirm('¿Estás seguro de cancelar esta cita?')) return;
+
+        try {
+          const response = await fetch(`/api/citas/${citaId}?cancel=true`, {
+            method: 'DELETE'
+          });
+
+          const result = await response.json();
+
+          if (result.success) {
+            window.location.reload();
+          } else {
+            alert('Error al cancelar: ' + result.message);
+          }
+        } catch (error) {
+          alert('Error de conexión');
+        }
+      });
+    }
+  </script>
+</DashboardLayout>

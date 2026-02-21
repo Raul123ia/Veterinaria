@@ -1,0 +1,147 @@
+---
+import type { Cita } from '../../types';
+
+interface Props {
+  cita: Cita;
+  showActions?: boolean;
+}
+
+const { cita, showActions = true } = Astro.props;
+
+const estadoColors = {
+  pendiente: 'bg-gradient-to-r from-yellow-400 to-orange-400 text-white',
+  confirmada: 'bg-gradient-to-r from-green-400 to-emerald-400 text-white',
+  'en-curso': 'bg-gradient-to-r from-blue-400 to-cyan-400 text-white',
+  completada: 'bg-gradient-to-r from-purple-400 to-pink-400 text-white',
+  cancelada: 'bg-gradient-to-r from-red-400 to-pink-400 text-white'
+};
+
+const estadoIcons = {
+  pendiente: '⌛',
+  confirmada: '✅',
+  'en-curso': '🏥',
+  completada: '✔️',
+  cancelada: '❌'
+};
+
+const estadoLabels = {
+  pendiente: 'Pendiente',
+  confirmada: 'Confirmada',
+  'en-curso': 'En Curso',
+  completada: 'Completada',
+  cancelada: 'Cancelada'
+};
+
+const tipoMascotaIcons = {
+  perro: '🐕',
+  gato: '🐈',
+  ave: '🦜',
+  roedor: '🐹',
+  reptil: '🦎',
+  otro: '🐾'
+};
+
+// Formatear fecha
+const fecha = new Date(cita.fecha);
+const fechaFormateada = fecha.toLocaleDateString('es-ES', { 
+  year: 'numeric', 
+  month: 'long', 
+  day: 'numeric' 
+});
+---
+
+<div class="bg-white rounded-2xl shadow-md border border-gray-100 p-5 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
+  <!-- Status Stripe -->
+  <div class={`absolute left-0 top-0 bottom-0 w-1.5 ${estadoColors[cita.estado].replace('text-white', '')}`}></div>
+
+  <div class="flex items-start justify-between mb-4 pl-3">
+    <div class="flex flex-col gap-1">
+      <span class={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider w-fit ${estadoColors[cita.estado]} bg-opacity-10 text-opacity-100 shadow-sm`}>
+        <span>{estadoIcons[cita.estado]}</span>
+        <span>{estadoLabels[cita.estado]}</span>
+      </span>
+      <h3 class="text-lg font-black text-gray-800 mt-2 leading-tight">{cita.nombreMascota}</h3>
+      <div class="flex items-center gap-1.5 text-gray-500 text-sm font-semibold">
+        <span class="text-xs bg-gray-100 p-1 rounded-md">👤</span>
+        {cita.clienteNombre}
+      </div>
+    </div>
+    <div class="w-12 h-12 bg-gray-50 rounded-xl flex items-center justify-center text-2xl shadow-inner text-gray-700">
+        {tipoMascotaIcons[cita.tipoMascota]}
+    </div>
+  </div>
+
+  <div class="space-y-2 mb-4 pl-3 border-l-2 border-gray-50">
+    <div class="flex items-center gap-3">
+      <div class="w-8 flex justify-center text-lg">📅</div>
+      <div>
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Fecha</p>
+        <p class="text-sm font-bold text-gray-700">{fechaFormateada}</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="w-8 flex justify-center text-lg">⏰</div>
+      <div>
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Hora</p>
+        <p class="text-sm font-bold text-gray-700">{cita.hora}</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="w-8 flex justify-center text-lg">📋</div>
+      <div>
+        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Motivo</p>
+        <p class="text-sm font-bold text-gray-700 truncate max-w-[150px]">{cita.motivo}</p>
+      </div>
+    </div>
+  </div>
+
+  {showActions && (
+    <div class="flex gap-3 pt-3 mt-2 border-t border-gray-100 pl-3">
+      <a 
+        href={`/dashboard/citas/${cita.id}`}
+        class="flex-1 py-2.5 bg-gray-50 hover:bg-white text-gray-600 hover:text-blue-600 font-bold rounded-xl border border-gray-200 hover:border-blue-200 shadow-sm hover:shadow-md transition-all text-center text-sm flex items-center justify-center gap-2 group-btn"
+      >
+        <span class="group-btn-hover:scale-110 transition-transform">👁️</span>
+        Ver
+      </a>
+      
+      {cita.estado !== 'cancelada' && cita.estado !== 'completada' && (
+        <button 
+          data-cita-id={cita.id}
+          class="cancel-btn flex-1 py-2.5 bg-gray-50 hover:bg-white text-gray-600 hover:text-red-600 font-bold rounded-xl border border-gray-200 hover:border-red-200 shadow-sm hover:shadow-md transition-all text-center text-sm flex items-center justify-center gap-2 group-btn"
+        >
+          <span class="group-btn-hover:scale-110 transition-transform">❌</span>
+          Cancelar
+        </button>
+      )}
+    </div>
+  )}
+</div>
+
+{showActions && (
+  <script>
+    document.querySelectorAll('.cancel-btn').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const citaId = (e.target as HTMLElement).dataset.citaId;
+        
+        if (!confirm('¿Estás seguro de cancelar esta cita?')) return;
+
+        try {
+          const response = await fetch(`/api/citas/${citaId}?cancel=true`, {
+            method: 'DELETE'
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            window.location.reload();
+          } else {
+            alert('Error al cancelar la cita: ' + data.message);
+          }
+        } catch (error) {
+          alert('Error de conexión');
+        }
+      });
+    });
+  </script>
+)}

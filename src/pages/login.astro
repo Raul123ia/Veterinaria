@@ -1,0 +1,164 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import '../styles/global.css';
+
+// Si ya está autenticado, redirigir al dashboard
+import { Auth } from '../lib/auth';
+const user = Auth.getUserFromCookies(Astro.cookies);
+if (user) {
+  return Astro.redirect('/dashboard');
+}
+
+const pageTitle = "Iniciar Sesión - Gorditos & Felices";
+---
+
+<!doctype html>
+<html lang="es">
+	<head>
+		<BaseHead title={pageTitle} description="Inicia sesión en tu cuenta" />
+		<style>
+			@keyframes float {
+				0%, 100% { transform: translateY(0px); }
+				50% { transform: translateY(-20px); }
+			}
+			@keyframes pulse-slow {
+				0%, 100% { opacity: 1; }
+				50% { opacity: 0.8; }
+			}
+			@keyframes gradient-move {
+				0% { background-position: 0% 50%; }
+				50% { background-position: 100% 50%; }
+				100% { background-position: 0% 50%; }
+			}
+			.animate-float { animation: float 3s ease-in-out infinite; }
+			.animate-pulse-slow { animation: pulse-slow 2s ease-in-out infinite; }
+			.animate-gradient { 
+				background-size: 200% 200%;
+				animation: gradient-move 5s ease infinite; 
+			}
+		</style>
+	</head>
+	<body class="min-h-screen flex items-center justify-center p-4 animate-gradient" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #4facfe 75%, #00f2fe 100%);">
+		<!-- Decoraciones flotantes -->
+		<div class="fixed inset-0 overflow-hidden pointer-events-none">
+			<div class="absolute top-20 left-20 text-6xl opacity-20 animate-float">🐶</div>
+			<div class="absolute top-40 right-32 text-5xl opacity-20 animate-float" style="animation-delay: 0.5s;">🐱</div>
+			<div class="absolute bottom-32 left-40 text-5xl opacity-20 animate-float" style="animation-delay: 1s;">🐾</div>
+			<div class="absolute bottom-40 right-20 text-6xl opacity-20 animate-float" style="animation-delay: 1.5s;">❤️</div>
+			<div class="absolute top-1/2 left-10 text-4xl opacity-20 animate-float" style="animation-delay: 2s;">🦴</div>
+			<div class="absolute top-1/3 right-10 text-4xl opacity-20 animate-float" style="animation-delay: 2.5s;">🎾</div>
+		</div>
+
+		<div class="w-full max-w-md relative z-10">
+			<!-- Logo -->
+			<div class="text-center mb-8">
+				<div class="inline-flex flex-col items-center gap-4 mb-6">
+					<div class="relative">
+						<div class="absolute inset-0 bg-white rounded-full blur-xl opacity-50 animate-pulse-slow"></div>
+						<div class="relative w-24 h-24 bg-gradient-to-br from-yellow-300 via-pink-400 to-purple-500 rounded-full flex items-center justify-center text-5xl shadow-2xl transform hover:scale-110 transition-transform duration-300">
+							🐾
+						</div>
+					</div>
+					<h1 class="text-5xl font-black text-white drop-shadow-2xl tracking-tight">
+						Gorditos & Felices
+					</h1>
+					<p class="text-white/90 font-bold text-xl drop-shadow-lg">🏥 Sistema de Gestión</p>
+				</div>
+			</div>
+
+			<!-- Formulario de Login -->
+			<div class="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl p-8 border-4 border-white/50 transform hover:scale-[1.02] transition-all duration-300">
+				<h2 class="text-3xl font-black bg-gradient-to-r from-purple-600 via-pink-600 to-blue-600 bg-clip-text text-transparent mb-8 text-center">¡Bienvenido! 👋</h2>
+				
+				<form id="loginForm" class="space-y-6">
+					<div class="relative">
+						<label for="email" class="block text-sm font-bold text-gray-800 mb-2 flex items-center gap-2">
+							<span class="text-xl">📧</span> Email
+						</label>
+						<input 
+							type="email" 
+							id="email" 
+							name="email" 
+							required
+							class="w-full px-6 py-4 rounded-2xl border-3 border-purple-200 focus:border-purple-500 focus:ring-4 focus:ring-purple-200 focus:outline-none font-semibold text-lg transition-all duration-300 bg-purple-50/50"
+							placeholder="tu@email.com"
+						/>
+					</div>
+
+					<div class="relative">
+						<label for="password" class="block text-sm font-bold text-gray-800 mb-2 flex items-center gap-2">
+							<span class="text-xl">🔒</span> Contraseña
+						</label>
+						<input 
+							type="password" 
+							id="password" 
+							name="password" 
+							required
+							class="w-full px-6 py-4 rounded-2xl border-3 border-purple-200 focus:border-purple-500 focus:ring-4 focus:ring-purple-200 focus:outline-none font-semibold text-lg transition-all duration-300 bg-purple-50/50"
+							placeholder="••••••••"
+						/>
+					</div>
+
+					<div id="errorMessage" class="hidden bg-gradient-to-r from-red-500 to-pink-500 text-white px-6 py-4 rounded-2xl font-bold text-sm shadow-lg border-2 border-red-300">
+					</div>
+
+					<button 
+						type="submit"
+						id="submitBtn"
+						class="w-full bg-gradient-to-r from-purple-600 via-pink-600 to-blue-600 text-white font-black py-5 rounded-2xl shadow-2xl hover:shadow-pink-500/50 hover:scale-105 active:scale-95 transition-all duration-300 text-xl flex items-center justify-center gap-3 border-4 border-white/50"
+					>
+						<span>🚀</span> Iniciar Sesión <span>✨</span>
+					</button>
+				</form>
+
+				<p class="text-center mt-8 text-gray-700 font-bold text-lg">
+					¿No tienes cuenta? 
+					<a href="/register" class="bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent font-black hover:scale-110 inline-block transition-transform">
+						Regístrate aquí 🎉
+					</a>
+				</p>
+			</div>
+
+			<p class="text-center mt-6 text-white/90 font-bold text-sm drop-shadow-lg">
+				💜 Hecho con amor para tus gorditos 💜
+			</p>
+		</div>
+
+		<script>
+			const form = document.getElementById('loginForm') as HTMLFormElement;
+			const errorMessage = document.getElementById('errorMessage');
+
+			form.addEventListener('submit', async (e) => {
+				e.preventDefault();
+
+				const formData = new FormData(form);
+				const email = formData.get('email');
+				const password = formData.get('password');
+
+				try {
+					const response = await fetch('/api/auth/login', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ email, password })
+					});
+
+					const data = await response.json();
+
+					if (data.success) {
+						window.location.href = '/dashboard';
+					} else {
+						if (errorMessage) {
+							errorMessage.textContent = data.message || 'Error al iniciar sesión';
+							errorMessage.classList.remove('hidden');
+						}
+					}
+				} catch (error) {
+					if (errorMessage) {
+						errorMessage.textContent = 'Error de conexión. Intenta nuevamente.';
+						errorMessage.classList.remove('hidden');
+					}
+				}
+			});
+		</script>
+	</body>
+</html>

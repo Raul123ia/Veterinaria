@@ -1,0 +1,168 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import '../styles/global.css';
+
+// Si ya está autenticado, redirigir al dashboard
+import { Auth } from '../lib/auth';
+const user = Auth.getUserFromCookies(Astro.cookies);
+if (user) {
+  return Astro.redirect('/dashboard');
+}
+
+const pageTitle = "Registro - Gorditos & Felices";
+---
+
+<!doctype html>
+<html lang="es">
+	<head>
+		<BaseHead title={pageTitle} description="Crea tu cuenta" />
+	</head>
+	<body class="bg-gradient-to-br from-pink-100 via-orange-50 to-blue-100 min-h-screen flex items-center justify-center p-4">
+		<div class="w-full max-w-md">
+			<!-- Logo -->
+			<div class="text-center mb-8">
+				<a href="/" class="inline-flex items-center gap-3 mb-4">
+					<div class="w-16 h-16 bg-gradient-to-br from-pink-400 to-orange-400 rounded-full flex items-center justify-center text-3xl">
+						🐾
+					</div>
+					<h1 class="text-4xl font-black bg-gradient-to-r from-pink-500 to-orange-500 bg-clip-text text-transparent">
+						Gorditos & Felices
+					</h1>
+				</a>
+				<p class="text-gray-600 font-semibold text-lg">Crear Nueva Cuenta</p>
+			</div>
+
+			<!-- Formulario de Registro -->
+			<div class="bg-white rounded-3xl shadow-2xl shadow-pink-200/50 p-8">
+				<h2 class="text-3xl font-black text-gray-800 mb-6 text-center">Registro</h2>
+				
+				<form id="registerForm" class="space-y-5">
+					<div>
+						<label for="nombre" class="block text-sm font-bold text-gray-700 mb-2">
+							Nombre Completo
+						</label>
+						<input 
+							type="text" 
+							id="nombre" 
+							name="nombre" 
+							required
+							class="w-full px-4 py-3 rounded-full border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold"
+							placeholder="Tu nombre"
+						/>
+					</div>
+
+					<div>
+						<label for="email" class="block text-sm font-bold text-gray-700 mb-2">
+							Email
+						</label>
+						<input 
+							type="email" 
+							id="email" 
+							name="email" 
+							required
+							class="w-full px-4 py-3 rounded-full border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold"
+							placeholder="tu@email.com"
+						/>
+					</div>
+
+					<div>
+						<label for="password" class="block text-sm font-bold text-gray-700 mb-2">
+							Contraseña
+						</label>
+						<input 
+							type="password" 
+							id="password" 
+							name="password" 
+							required
+							minlength="6"
+							class="w-full px-4 py-3 rounded-full border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold"
+							placeholder="Mínimo 6 caracteres"
+						/>
+					</div>
+
+					<div>
+						<label for="telefono" class="block text-sm font-bold text-gray-700 mb-2">
+							Teléfono de Contacto
+						</label>
+						<input 
+							type="tel" 
+							id="telefono" 
+							name="telefono" 
+							required
+							minlength="10"
+							class="w-full px-4 py-3 rounded-full border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold"
+							placeholder="55-1234-5678"
+						/>
+					</div>
+
+					<input type="hidden" name="rol" value="cliente">
+
+					<div id="errorMessage" class="hidden bg-red-100 border-2 border-red-300 text-red-700 px-4 py-3 rounded-2xl font-semibold text-sm">
+					</div>
+
+					<button 
+						type="submit"
+						class="w-full bg-gradient-to-br from-pink-400 to-pink-500 text-white font-bold py-4 rounded-full shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all duration-300"
+					>
+						Crear Cuenta
+					</button>
+				</form>
+
+				<p class="text-center mt-6 text-gray-600 font-semibold">
+					¿Ya tienes cuenta? 
+					<a href="/login" class="text-pink-500 font-bold hover:text-pink-600">
+						Inicia sesión
+					</a>
+				</p>
+
+				<div class="mt-6 text-center">
+					<a href="/" class="text-gray-500 hover:text-gray-700 font-semibold text-sm">
+						← Volver al inicio
+					</a>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const form = document.getElementById('registerForm') as HTMLFormElement;
+			const errorMessage = document.getElementById('errorMessage');
+
+			form.addEventListener('submit', async (e) => {
+				e.preventDefault();
+
+				const formData = new FormData(form);
+				const data = {
+					nombre: formData.get('nombre'),
+					email: formData.get('email'),
+					password: formData.get('password'),
+					telefono: formData.get('telefono'),
+					rol: 'cliente'
+				};
+
+				try {
+					const response = await fetch('/api/auth/register', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify(data)
+					});
+
+					const result = await response.json();
+
+					if (result.success) {
+						window.location.href = '/dashboard';
+					} else {
+						if (errorMessage) {
+							errorMessage.textContent = result.message || 'Error al registrar';
+							errorMessage.classList.remove('hidden');
+						}
+					}
+				} catch (error) {
+					if (errorMessage) {
+						errorMessage.textContent = 'Error de conexión. Intenta nuevamente.';
+						errorMessage.classList.remove('hidden');
+					}
+				}
+			});
+		</script>
+	</body>
+</html>

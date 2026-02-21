@@ -1,0 +1,197 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import type { User } from '../types';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  user: Omit<User, 'password'>;
+}
+
+const { title, user } = Astro.props;
+
+const roleColors: Record<string, string> = {
+  administrador: 'from-purple-400 to-purple-500',
+  veterinario: 'from-blue-400 to-blue-500',
+  recepcionista: 'from-pink-400 to-pink-500',
+  cliente: 'from-green-400 to-emerald-500'
+};
+
+const roleIcons: Record<string, string> = {
+  administrador: '👑',
+  veterinario: '⚕️',
+  recepcionista: '📋',
+  cliente: '🏠'
+};
+
+const roleLabels = {
+  administrador: 'Administrador',
+  veterinario: 'Veterinario',
+  recepcionista: 'Recepcionista'
+};
+---
+
+<!doctype html>
+<html lang="es">
+	<head>
+		<BaseHead title={title} description="Dashboard - Gorditos & Felices" />
+	</head>
+	<body class="bg-white">
+		<div class="flex min-h-screen">
+			<!-- Sidebar -->
+			<aside class="w-64 bg-white border-r-2 border-purple-100 flex flex-col shadow-2xl z-20 sticky top-0 h-screen">
+				<!-- Logo -->
+				<div class="px-2 py-2 border-b border-purple-100 bg-gradient-to-b from-purple-50 to-white">
+					<a href="/" class="flex items-center gap-1.5 group">
+						<div class="w-4 h-4 bg-gradient-to-br from-purple-500 via-pink-500 to-orange-500 rounded flex items-center justify-center text-[7px] shadow-sm group-hover:scale-110 group-hover:rotate-6 transition-all duration-300 text-white">
+							🐾
+						</div>
+						<div>
+							<h1 class="text-[8px] font-black bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent leading-none">
+								G&F
+							</h1>
+							<p class="text-[6px] text-gray-400 font-bold tracking-widest leading-none">GESTIÓN</p>
+						</div>
+					</a>
+				</div>
+
+				<!-- Usuario -->
+				<div class="px-4 py-3 border-b border-purple-100">
+					<div class="flex items-center gap-3 bg-purple-50 p-2 rounded-xl border border-purple-100 shadow-sm">
+						<div class={`w-8 h-8 bg-gradient-to-br ${roleColors[user.rol]} rounded-lg flex items-center justify-center text-sm shadow-md text-white`}>
+							{roleIcons[user.rol]}
+						</div>
+						<div class="flex-1 min-w-0">
+							<p class="text-xs font-black text-gray-800 truncate">{user.nombre.split(' ')[0]}</p>
+							<p class="text-[9px] font-bold text-gray-500 uppercase tracking-widest leading-none mt-0.5">{user.rol}</p>
+						</div>
+					</div>
+				</div>
+
+				<!-- Navegación -->
+				<nav class="flex-1 px-3 py-4 overflow-y-auto custom-scrollbar">
+					<div class="space-y-1">
+                        <p class="px-3 text-[10px] font-black text-gray-300 uppercase tracking-widest mb-1">Menu Principal</p>
+						
+                        <a href="/dashboard" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+                            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-400 to-cyan-400 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+                                <span class="text-sm">📊</span>
+                            </div>
+                            <span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Dashboard</span>
+						</a>
+
+						{user.rol === 'cliente' ? (
+							<>
+								<a href="/dashboard/mascotas" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+									<div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-400 to-violet-400 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+										<span class="text-sm">🐾</span>
+									</div>
+									<span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Mis Mascotas</span>
+								</a>
+
+								<a href="/dashboard/citas/solicitar" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+									<div class="w-8 h-8 rounded-lg bg-gradient-to-br from-pink-400 to-rose-400 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+										<span class="text-sm">📅</span>
+									</div>
+									<span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Solicitar Cita</span>
+								</a>
+
+								<a href="/dashboard/citas" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+									<div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-400 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+										<span class="text-sm">📋</span>
+									</div>
+									<span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Mi Historial</span>
+								</a>
+							</>
+						) : (
+							<>
+								<a href="/dashboard/citas" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+									<div class="w-8 h-8 rounded-lg bg-gradient-to-br from-pink-400 to-rose-400 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+										<span class="text-sm">📅</span>
+									</div>
+									<span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Agenda</span>
+								</a>
+
+								<a href="/dashboard/citas/nueva" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+									<div class="w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-emerald-400 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+										<span class="text-sm">➕</span>
+									</div>
+									<span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Nueva Cita</span>
+								</a>
+
+								<a href="/dashboard/clientes" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+									<div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-400 to-blue-400 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+										<span class="text-sm">👥</span>
+									</div>
+									<span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Pacientes</span>
+								</a>
+							</>
+						)}
+
+						{user.rol === 'recepcionista' && (
+							<a href="/dashboard/solicitudes" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+								<div class="w-8 h-8 rounded-lg bg-gradient-to-br from-yellow-400 to-amber-500 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+									<span class="text-sm">🔔</span>
+								</div>
+								<span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Solicitudes Web</span>
+							</a>
+						)}
+
+						{user.rol === 'administrador' && (
+							<>
+								<div class="pt-4 pb-1">
+									<p class="px-3 text-[10px] font-black text-gray-300 uppercase tracking-widest">Administración</p>
+								</div>
+								
+                                <a href="/dashboard/veterinarios" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-400 to-indigo-400 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+                                        <span class="text-sm">👨‍⚕️</span>
+                                    </div>
+                                    <span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Veterinarios</span>
+                                </a>
+
+                                <a href="/dashboard/usuarios" class="flex items-center gap-3 px-3 py-2.5 rounded-xl group transition-all duration-300 hover:bg-purple-50">
+                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-amber-400 text-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
+                                        <span class="text-sm">👥</span>
+                                    </div>
+                                    <span class="font-bold text-gray-600 group-hover:text-purple-600 text-sm">Usuarios</span>
+                                </a>
+							</>
+						)}
+					</div>
+				</nav>
+
+				<!-- Logout -->
+				<div class="p-3 border-t border-purple-100 bg-gray-50/50">
+					<button 
+						id="logoutBtn"
+						class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-black text-white bg-gradient-to-r from-red-500 to-pink-600 shadow-md shadow-red-200 hover:shadow-lg hover:shadow-red-300 hover:scale-105 active:scale-95 transition-all duration-300"
+					>
+						<span class="text-lg">🚪</span>
+						<span class="text-xs">Cerrar Sesión</span>
+					</button>
+				</div>
+			</aside>
+
+			<!-- Contenido Principal -->
+			<main class="flex-1 bg-gradient-to-br from-orange-50 via-pink-50 to-blue-50">
+				<div class="p-6 md:p-8 lg:p-10 w-full">
+					<slot />
+				</div>
+			</main>
+		</div>
+
+		<script>
+			const logoutBtn = document.getElementById('logoutBtn');
+			
+			logoutBtn?.addEventListener('click', async () => {
+				try {
+					await fetch('/api/auth/logout', { method: 'POST' });
+					window.location.href = '/login';
+				} catch (error) {
+					console.error('Error al cerrar sesión:', error);
+				}
+			});
+		</script>
+	</body>
+</html>

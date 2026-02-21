@@ -1,0 +1,146 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import { requireAuth } from '../../lib/auth';
+import { Database } from '../../lib/db';
+
+const { user, redirect } = requireAuth(Astro.cookies);
+if (redirect) return Astro.redirect(redirect);
+
+// Verificar rol
+if (user!.rol !== 'cliente') {
+  return Astro.redirect('/dashboard');
+}
+
+// Obtener mascotas del cliente
+const mascotas = Database.getMascotasByCliente(user!.clienteId || '');
+
+const title = "Mis Mascotas";
+---
+
+<DashboardLayout title={title} user={user!}>
+  <div class="mb-8 flex items-center justify-between">
+    <div>
+      <h1 class="text-3xl font-black text-gray-800">Mis Mascotas</h1>
+      <p class="text-gray-600">Gestiona los perfiles de tus compañeros peludos</p>
+    </div>
+    <button 
+      onclick="document.getElementById('modalNuevaMascota').showModal()"
+      class="bg-gradient-to-r from-pink-500 to-orange-500 text-white font-bold py-3 px-6 rounded-xl shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 flex items-center gap-2"
+    >
+      <span>➕</span> Registrar Mascota
+    </button>
+  </div>
+
+  {mascotas.length === 0 ? (
+    <div class="bg-white rounded-3xl shadow-xl shadow-gray-200/70 p-12 text-center border-2 border-dashed border-gray-200">
+      <div class="w-24 h-24 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-6 text-6xl animate-bounce">
+        🐾
+      </div>
+      <h3 class="text-2xl font-black text-gray-800 mb-2">No tienes mascotas registradas</h3>
+      <p class="text-gray-500 font-medium mb-8">Registra a tu primera mascota para comenzar.</p>
+    </div>
+  ) : (
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {mascotas.map((mascota) => (
+        <div class="bg-white rounded-3xl p-6 shadow-xl shadow-gray-200/50 hover:shadow-2xl hover:translate-y-1 transition-all duration-300 border border-gray-100">
+          <div class="flex items-center gap-4 mb-4">
+            <div class="w-16 h-16 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-2xl flex items-center justify-center text-3xl">
+              {mascota.tipo === 'perro' ? '🐶' : mascota.tipo === 'gato' ? '🐱' : '🐾'}
+            </div>
+            <div>
+              <h3 class="text-xl font-black text-gray-800">{mascota.nombre}</h3>
+              <span class="inline-block px-3 py-1 bg-purple-100 text-purple-700 text-xs font-bold rounded-full uppercase tracking-wider">
+                {mascota.tipo}
+              </span>
+            </div>
+          </div>
+          
+          <div class="space-y-3">
+            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+              <span class="text-gray-500 text-sm font-semibold">Raza</span>
+              <span class="text-gray-800 font-bold">{mascota.raza || 'No especificada'}</span>
+            </div>
+            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+              <span class="text-gray-500 text-sm font-semibold">Edad</span>
+              <span class="text-gray-800 font-bold">{mascota.edad} años</span>
+            </div>
+          </div>
+
+          <div class="mt-6 flex gap-2">
+             <a href={`/dashboard/mascotas/${mascota.id}`} class="flex-1 bg-indigo-50 text-indigo-600 font-bold py-2 rounded-xl text-center hover:bg-indigo-100 transition-colors">
+                Ver Detalles
+             </a>
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
+
+  <!-- Modal para nueva mascota -->
+  <dialog id="modalNuevaMascota" class="modal p-0 rounded-3xl shadow-2xl backdrop:bg-black/50">
+    <div class="w-full max-w-lg bg-white p-8">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-2xl font-black text-gray-800">Registrar Mascota</h3>
+        <form method="dialog">
+          <button class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 hover:bg-gray-200 font-bold">✕</button>
+        </form>
+      </div>
+      
+      <form id="formNuevaMascota" class="space-y-4">
+        <input type="hidden" name="clienteId" value={user.clienteId} />
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">Nombre</label>
+            <input type="text" name="nombre" required class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold">
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">Tipo</label>
+                <select name="tipo" required class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold bg-white">
+                    <option value="perro">Perro</option>
+                    <option value="gato">Gato</option>
+                    <option value="ave">Ave</option>
+                    <option value="otro">Otro</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-bold text-gray-700 mb-1">Edad (años)</label>
+                <input type="number" name="edad" required min="0" class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold">
+            </div>
+        </div>
+        <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1">Raza (Opcional)</label>
+            <input type="text" name="raza" class="w-full px-4 py-2 rounded-xl border-2 border-gray-200 focus:border-pink-400 focus:outline-none font-semibold">
+        </div>
+
+        <button type="submit" class="w-full bg-gradient-to-r from-pink-500 to-orange-500 text-white font-bold py-3 rounded-xl shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all mt-4">
+            Guardar Mascota
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <script>
+    const form = document.getElementById('formNuevaMascota');
+    form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target as HTMLFormElement);
+        const data = Object.fromEntries(formData);
+        
+        try {
+            const res = await fetch('/api/mascotas', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (res.ok) {
+                window.location.reload();
+            } else {
+                alert('Error al guardar');
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Error de conexión');
+        }
+    });
+  </script>
+</DashboardLayout>

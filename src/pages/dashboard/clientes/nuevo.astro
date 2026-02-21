@@ -1,0 +1,120 @@
+---
+import DashboardLayout from '../../../layouts/DashboardLayout.astro';
+import { requireAuth } from '../../../lib/auth';
+
+const { user, redirect } = requireAuth(Astro.cookies);
+if (redirect) return Astro.redirect(redirect);
+---
+
+<DashboardLayout title="Nuevo Cliente" user={user!}>
+  <div class="max-w-2xl mx-auto pb-12">
+    <!-- Header -->
+    <div class="mb-8 flex items-center gap-4">
+      <a 
+        href="/dashboard/clientes" 
+        class="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 hover:text-indigo-600 hover:bg-slate-200 transition-all font-bold group"
+      >
+        <span class="group-hover:-translate-x-0.5 transition-transform text-xl">←</span>
+      </a>
+      <h1 class="text-2xl font-black text-gray-800">Registrar Cliente 👤</h1>
+    </div>
+
+    <div class="bg-white rounded-3xl shadow-xl p-8 border border-slate-100">
+      <form id="clientForm" class="space-y-6">
+        
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wide">Nombre Completo *</label>
+            <input 
+              type="text" 
+              name="nombre" 
+              required
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-lg font-medium"
+              placeholder="Ej. Ana García"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wide">Email *</label>
+              <input 
+                type="email" 
+                name="email" 
+                required
+                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-lg font-medium"
+                placeholder="ana@email.com"
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wide">Teléfono</label>
+              <input 
+                type="tel" 
+                name="telefono" 
+                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all text-lg font-medium"
+                placeholder="55-1234-5678"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div id="message" class="hidden p-4 rounded-xl text-sm font-bold text-center animate-fade-in"></div>
+
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-100 mt-6">
+          <a href="/dashboard/clientes" class="flex-1 py-3 text-center text-gray-500 font-bold hover:bg-slate-50 rounded-xl transition-colors">
+            Cancelar
+          </a>
+          <button 
+            type="submit" 
+            id="submitBtn"
+            class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-indigo-100 transition-all transform hover:-translate-y-0.5 active:scale-95"
+          >
+            Guardar Cliente
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('clientForm');
+    const message = document.getElementById('message');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData.entries()); // { nombre, email, telefono }
+
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = 'Guardando...';
+
+      try {
+        const response = await fetch('/api/clientes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          message.textContent = '¡Cliente registrado! Redirigiendo...';
+          message.className = 'p-4 rounded-xl text-sm font-bold text-center animate-fade-in bg-green-100 text-green-700 border border-green-200 block';
+          
+          setTimeout(() => {
+            // Redirigir al detalle del cliente para agregar mascotas
+            window.location.href = `/dashboard/clientes/${result.data.id}`;
+          }, 1000);
+        } else {
+            throw new Error(result.message);
+        }
+      } catch (error) {
+        message.textContent = error.message || 'Error al guardar';
+        message.className = 'p-4 rounded-xl text-sm font-bold text-center animate-fade-in bg-red-100 text-red-700 border border-red-200 block';
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = 'Guardar Cliente';
+      }
+    });
+  </script>
+</DashboardLayout>

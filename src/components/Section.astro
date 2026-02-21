@@ -1,0 +1,21 @@
+---
+interface Props {
+  class?: string;
+  bgColor?: string;
+  id?: string;
+}
+
+const { 
+  class: className = '',
+  bgColor = 'bg-gradient-to-b from-cream-50 to-white',
+  id
+} = Astro.props;
+
+const classes = `py-16 md:py-24 ${bgColor} ${className}`;
+---
+
+<section id={id} class={classes}>
+  <div class="container mx-auto px-4 md:px-6 max-w-7xl">
+    <slot />
+  </div>
+</section>
